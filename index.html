@@ -175,6 +175,7 @@
       margin-bottom: 14px;
       line-height: 1.4;
       min-height: 44px;
+      word-break: break-word;
     }
     .tts-controls {
       display: flex;
@@ -284,6 +285,7 @@
 
 <script>
 (() => {
+  const LIVE_MODEL = "models/gemini-2.5-flash-native-audio-preview-12-2025";
   const SYSTEM_INSTRUCTION = `
     You are the live voice concierge for TestToScale (testtoscale.agency).
     Keep every spoken response crisp, warm, and under 2-3 short sentences so conversation flows naturally.
@@ -322,14 +324,15 @@
   let scriptProcessor = null;
   let nextPlayTime = 0;
   let activeSources = [];
+  let isSetupComplete = false;
 
   launcher.addEventListener("click", () => card.classList.toggle("open"));
   closeBtn.addEventListener("click", () => {
-    stopSession();
+    stopSession("Call ended. Click below to start a new voice session.");
     card.classList.remove("open");
   });
   startBtn.addEventListener("click", startSession);
-  stopBtn.addEventListener("click", stopSession);
+  stopBtn.addEventListener("click", () => stopSession("Call ended. Click below to start a new voice session."));
 
   function setStatus(text, isLive = false) {
     statusEl.textContent = text;
@@ -348,7 +351,9 @@
 
     try {
       setStatus("Requesting microphone access...");
+      isSetupComplete = false;
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      await audioCtx.resume();
       nextPlayTime = audioCtx.currentTime;
 
       micStream = await navigator.mediaDevices.getUserMedia({
@@ -356,28 +361,39 @@
       });
 
       setStatus("Connecting to Gemini Multimodal Live...");
-      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
       ws = new WebSocket(wsUrl);
 
       ws.onopen = () => {
         sendSetupMessage();
-        startMicStreaming();
-        setStatus("Connected! Speak now — ask anything.", true);
+        setStatus("Initializing voice session...");
       };
 
       ws.onmessage = async (event) => {
         const raw = event.data instanceof Blob ? await event.data.text() : event.data;
         const response = JSON.parse(raw);
+
+        if (response.setupComplete && !isSetupComplete) {
+          isSetupComplete = true;
+          startMicStreaming();
+          setStatus("Connected! Speak now — ask anything.", true);
+        }
+
         handleServerMessage(response);
       };
 
       ws.onerror = (err) => {
         console.error("WebSocket error:", err);
-        setStatus("Connection error. Verify your Gemini API key.");
       };
 
-      ws.onclose = () => {
-        stopSession();
+      ws.onclose = (event) => {
+        console.warn("WebSocket closed:", event.code, event.reason);
+        const reasonMsg = event.reason
+          ? `Disconnected (${event.code}): ${event.reason}`
+          : event.code !== 1000 && event.code !== 1005
+            ? `Disconnected (code ${event.code}). Check API key & model access.`
+            : "Call ended. Click below to start a new voice session.";
+        stopSession(reasonMsg);
       };
     } catch (err) {
       console.error(err);
@@ -388,7 +404,7 @@
   function sendSetupMessage() {
     const setupPayload = {
       setup: {
-        model: "models/gemini-2.0-flash-exp",
+        model: LIVE_MODEL,
         generationConfig: {
           responseModalities: ["AUDIO"],
           speechConfig: {
@@ -481,7 +497,7 @@
     scriptProcessor = micCtx.createScriptProcessor(4096, 1, 1);
 
     scriptProcessor.onaudioprocess = (e) => {
-      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
       const float32 = e.inputBuffer.getChannelData(0);
       const pcm16 = floatTo16BitPCM(float32);
       const base64Audio = arrayBufferToBase64(pcm16.buffer);
@@ -545,14 +561,19 @@
     return btoa(binary);
   }
 
-  function stopSession() {
+  function stopSession(statusMsg = "Call ended. Click below to start a new voice session.") {
+    isSetupComplete = false;
     stopAllAudioPlayback();
     if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
     if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-    if (ws) { ws.close(); ws = null; }
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+      ws = null;
+    }
     if (micCtx) { micCtx.close(); micCtx = null; }
     if (audioCtx) { audioCtx.close(); audioCtx = null; }
-    setStatus("Call ended. Click below to start a new voice session.", false);
+    setStatus(statusMsg, false);
   }
 })();
 </script>
