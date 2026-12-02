@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VoxScale — Gemini Live Browser Voice Concierge</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --border: #1f2937;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      padding: 40px 20px;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(37, 99, 235, 0.15);
+      color: #60a5fa;
+      border: 1px solid rgba(37, 99, 235, 0.35);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+    h1 {
+      font-size: 2.2rem;
+      line-height: 1.2;
+      margin-bottom: 12px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 1.05rem;
+      margin-bottom: 32px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      margin-bottom: 24px;
+    }
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 14px;
+    }
+    .form-group {
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      color: #cbd5e1;
+      margin-bottom: 6px;
+    }
+    input, select {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid #334155;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 14px;
+    }
+    input:focus, select:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+    .steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 16px;
+      margin-top: 12px;
+    }
+    .step-box {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      padding: 16px;
+      border-radius: 12px;
+    }
+    .step-box strong {
+      display: block;
+      color: #60a5fa;
+      margin-bottom: 6px;
+    }
+    .step-box p {
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    /* Floating Voice Widget */
+    #tts-voice-widget {
+      position: fixed;
+      bottom: 24px;
+      right: 24px;
+      z-index: 99999;
+    }
+    #tts-widget-card {
+      display: none;
+      width: 320px;
+      background: #0f172a;
+      color: #f8fafc;
+      border-radius: 16px;
+      padding: 18px;
+      margin-bottom: 12px;
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.45);
+      border: 1px solid #1e293b;
+    }
+    #tts-widget-card.open {
+      display: block;
+      animation: ttsFadeUp 0.2s ease-out;
+    }
+    @keyframes ttsFadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .tts-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+    }
+    .tts-title {
+      font-size: 15px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .tts-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+    .tts-dot.active {
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+    .tts-close {
+      background: none;
+      border: none;
+      color: var(--muted);
+      font-size: 20px;
+      cursor: pointer;
+    }
+    #tts-status {
+      font-size: 13px;
+      color: #cbd5e1;
+      background: #1e293b;
+      padding: 10px 12px;
+      border-radius: 10px;
+      margin-bottom: 14px;
+      line-height: 1.4;
+      min-height: 44px;
+    }
+    .tts-controls {
+      display: flex;
+      gap: 8px;
+    }
+    .tts-btn {
+      flex: 1;
+      padding: 10px 14px;
+      border: none;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tts-btn-start { background: var(--primary); color: #fff; }
+    .tts-btn-start:hover { background: var(--primary-hover); }
+    .tts-btn-stop { background: var(--danger); color: #fff; display: none; }
+    #tts-launcher {
+      background: linear-gradient(135deg, #2563eb, #1d4ed8);
+      color: #ffffff;
+      border: none;
+      border-radius: 999px;
+      padding: 14px 22px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <span class="badge">Build with Google Gemini • Live Demo</span>
+  <h1>VoxScale — Zero-Latency Browser Voice Concierge</h1>
+  <p class="subtitle">
+    Replace static 10-field contact forms and hold queues with an embeddable, interruptible Gemini Live voice agent that logs qualified leads straight into Google Sheets.
+  </p>
+
+  <div class="card">
+    <h2>1. Live Sandbox Configuration (Judge & Developer Test)</h2>
+    <div class="form-group">
+      <label for="api-key-input">Google Gemini API Key *</label>
+      <input type="password" id="api-key-input" placeholder="AIzaSy..." />
+      <div class="hint">Stored locally in your browser session only — never committed to GitHub.</div>
+    </div>
+    <div class="form-group">
+      <label for="webhook-url-input">Google Apps Script Web App URL (Optional for CRM Logging)</label>
+      <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/.../exec" />
+      <div class="hint">Leave blank to test voice Q&A only, or paste your deployed Code.gs URL to log leads live to Google Sheets.</div>
+    </div>
+    <div class="form-group">
+      <label for="voice-select">Agent Voice Persona</label>
+      <select id="voice-select">
+        <option value="Puck" selected>Puck (Conversational & Upbeat)</option>
+        <option value="Kore">Kore (Warm & Professional)</option>
+        <option value="Charon">Charon (Deep & Calm)</option>
+        <option value="Aoede">Aoede (Clear & Expressive)</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>2. Try These Voice Prompts</h2>
+    <div class="steps">
+      <div class="step-box">
+        <strong>Step 1: Open Mic</strong>
+        <p>Click "Talk to AI" in the bottom-right corner and allow microphone access.</p>
+      </div>
+      <div class="step-box">
+        <strong>Step 2: Ask & Interrupt</strong>
+        <p>Ask: "What does TestToScale do?" — then interrupt mid-sentence to test sub-second barge-in.</p>
+      </div>
+      <div class="step-box">
+        <strong>Step 3: Book a Call</strong>
+        <p>Say: "I want a technical SEO and AI audit" and share your name & email to trigger Google Sheets logging.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Embeddable Floating Voice Widget -->
+<div id="tts-voice-widget">
+  <div id="tts-widget-card" class="open">
+    <div class="tts-header">
+      <div class="tts-title">
+        <span id="tts-dot" class="tts-dot"></span>
+        <span>VoxScale AI Concierge</span>
+      </div>
+      <button class="tts-close" id="tts-close-btn" aria-label="Close">&times;</button>
+    </div>
+    <div id="tts-status">Enter your Gemini API key above, then click "Start Voice Chat".</div>
+    <div class="tts-controls">
+      <button id="tts-start-btn" class="tts-btn tts-btn-start">🎙️ Start Voice Chat</button>
+      <button id="tts-stop-btn" class="tts-btn tts-btn-stop">⏹ End Call</button>
+    </div>
+  </div>
+
+  <button id="tts-launcher">
+    <span>🎙️ Talk to AI</span>
+  </button>
+</div>
+
+<script>
+(() => {
+  const SYSTEM_INSTRUCTION = `
+    You are the live voice concierge for TestToScale (testtoscale.agency).
+    Keep every spoken response crisp, warm, and under 2-3 short sentences so conversation flows naturally.
+
+    WHAT WE DO:
+    - We help B2B and tech companies scale through AI agent workflows, Answer Engine Optimization (AEO/GEO), Technical SEO, and Systems Assurance.
+    - We build custom browser voice receptionists, automated outreach pipelines, and search visibility systems for US, UK, EU, UAE, and global teams.
+
+    YOUR GOAL:
+    1. Answer visitor questions clearly without jargon.
+    2. If a visitor expresses interest in a quote, audit, or strategy call, ask for their Name, Email address, and what they want to scale.
+    3. Once you have at least their Name and Email, IMMEDIATELY call the "log_lead_to_sheet" tool.
+    4. After logging the lead, confirm verbally that our team has received their details and will follow up shortly.
+  `;
+
+  const apiKeyInput = document.getElementById("api-key-input");
+  const webhookInput = document.getElementById("webhook-url-input");
+  const voiceSelect = document.getElementById("voice-select");
+  const launcher = document.getElementById("tts-launcher");
+  const card = document.getElementById("tts-widget-card");
+  const closeBtn = document.getElementById("tts-close-btn");
+  const startBtn = document.getElementById("tts-start-btn");
+  const stopBtn = document.getElementById("tts-stop-btn");
+  const statusEl = document.getElementById("tts-status");
+  const dotEl = document.getElementById("tts-dot");
+
+  apiKeyInput.value = sessionStorage.getItem("gemini_api_key") || "";
+  webhookInput.value = sessionStorage.getItem("apps_script_url") || "";
+  apiKeyInput.addEventListener("input", () => sessionStorage.setItem("gemini_api_key", apiKeyInput.value.trim()));
+  webhookInput.addEventListener("input", () => sessionStorage.setItem("apps_script_url", webhookInput.value.trim()));
+
+  let ws = null;
+  let audioCtx = null;
+  let micCtx = null;
+  let micStream = null;
+  let scriptProcessor = null;
+  let nextPlayTime = 0;
+  let activeSources = [];
+
+  launcher.addEventListener("click", () => card.classList.toggle("open"));
+  closeBtn.addEventListener("click", () => {
+    stopSession();
+    card.classList.remove("open");
+  });
+  startBtn.addEventListener("click", startSession);
+  stopBtn.addEventListener("click", stopSession);
+
+  function setStatus(text, isLive = false) {
+    statusEl.textContent = text;
+    dotEl.classList.toggle("active", isLive);
+    startBtn.style.display = isLive ? "none" : "block";
+    stopBtn.style.display = isLive ? "block" : "none";
+  }
+
+  async function startSession() {
+    const apiKey = apiKeyInput.value.trim();
+    if (!apiKey) {
+      setStatus("Please paste your Gemini API key in the box above first.");
+      apiKeyInput.focus();
+      return;
+    }
+
+    try {
+      setStatus("Requesting microphone access...");
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
+      nextPlayTime = audioCtx.currentTime;
+
+      micStream = await navigator.mediaDevices.getUserMedia({
+        audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true }
+      });
+
+      setStatus("Connecting to Gemini Multimodal Live...");
+      const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1alpha.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
+      ws = new WebSocket(wsUrl);
+
+      ws.onopen = () => {
+        sendSetupMessage();
+        startMicStreaming();
+        setStatus("Connected! Speak now — ask anything.", true);
+      };
+
+      ws.onmessage = async (event) => {
+        const raw = event.data instanceof Blob ? await event.data.text() : event.data;
+        const response = JSON.parse(raw);
+        handleServerMessage(response);
+      };
+
+      ws.onerror = (err) => {
+        console.error("WebSocket error:", err);
+        setStatus("Connection error. Verify your Gemini API key.");
+      };
+
+      ws.onclose = () => {
+        stopSession();
+      };
+    } catch (err) {
+      console.error(err);
+      setStatus("Microphone permission denied or unavailable.");
+    }
+  }
+
+  function sendSetupMessage() {
+    const setupPayload = {
+      setup: {
+        model: "models/gemini-2.0-flash-exp",
+        generationConfig: {
+          responseModalities: ["AUDIO"],
+          speechConfig: {
+            voiceConfig: {
+              prebuiltVoiceConfig: { voiceName: voiceSelect.value }
+            }
+          }
+        },
+        systemInstruction: {
+          parts: [{ text: SYSTEM_INSTRUCTION }]
+        },
+        tools: [{
+          functionDeclarations: [{
+            name: "log_lead_to_sheet",
+            description: "Logs a prospective client's contact info and inquiry summary into Google Sheets.",
+            parameters: {
+              type: "OBJECT",
+              properties: {
+                name: { type: "STRING", description: "Visitor's full name" },
+                email: { type: "STRING", description: "Visitor's email address" },
+                company: { type: "STRING", description: "Visitor's company or website URL if mentioned" },
+                service_interest: { type: "STRING", description: "Service they want (e.g., AI Voice Agent, AEO/GEO, SEO)" },
+                summary: { type: "STRING", description: "Brief 1-2 sentence summary of their needs" }
+              },
+              required: ["name", "email", "summary"]
+            }
+          }]
+        }]
+      }
+    };
+    ws.send(JSON.stringify(setupPayload));
+  }
+
+  async function handleServerMessage(msg) {
+    if (msg.serverContent?.interrupted) {
+      stopAllAudioPlayback();
+      return;
+    }
+
+    const parts = msg.serverContent?.modelTurn?.parts || [];
+    for (const part of parts) {
+      if (part.inlineData && part.inlineData.mimeType?.startsWith("audio/pcm")) {
+        playPcm24kChunk(part.inlineData.data);
+      }
+    }
+
+    if (msg.toolCall?.functionCalls) {
+      for (const call of msg.toolCall.functionCalls) {
+        if (call.name === "log_lead_to_sheet") {
+          setStatus("Logging lead details...", true);
+          const result = await postLeadToAppsScript(call.args);
+
+          ws.send(JSON.stringify({
+            toolResponse: {
+              functionResponses: [{
+                id: call.id,
+                name: call.name,
+                response: { result }
+              }]
+            }
+          }));
+          setStatus("Lead captured! Listening...", true);
+        }
+      }
+    }
+  }
+
+  async function postLeadToAppsScript(leadData) {
+    const webhookUrl = webhookInput.value.trim();
+    if (!webhookUrl) {
+      console.log("Demo Mode Lead Captured:", leadData);
+      return { status: "success", message: "Lead captured in demo mode (no webhook URL configured)." };
+    }
+    try {
+      const res = await fetch(webhookUrl, {
+        method: "POST",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(leadData)
+      });
+      return await res.json();
+    } catch (err) {
+      console.error("Apps Script Error:", err);
+      return { status: "error", message: "Failed to log lead to webhook." };
+    }
+  }
+
+  function startMicStreaming() {
+    micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    const source = micCtx.createMediaStreamSource(micStream);
+    scriptProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+
+    scriptProcessor.onaudioprocess = (e) => {
+      if (!ws || ws.readyState !== WebSocket.OPEN) return;
+      const float32 = e.inputBuffer.getChannelData(0);
+      const pcm16 = floatTo16BitPCM(float32);
+      const base64Audio = arrayBufferToBase64(pcm16.buffer);
+
+      ws.send(JSON.stringify({
+        realtimeInput: {
+          mediaChunks: [{
+            mimeType: "audio/pcm;rate=16000",
+            data: base64Audio
+          }]
+        }
+      }));
+    };
+
+    source.connect(scriptProcessor);
+    scriptProcessor.connect(micCtx.destination);
+  }
+
+  function playPcm24kChunk(base64Data) {
+    if (!audioCtx) return;
+    const binary = atob(base64Data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+    const audioBuffer = audioCtx.createBuffer(1, float32.length, 24000);
+    audioBuffer.getChannelData(0).set(float32);
+
+    const source = audioCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(audioCtx.destination);
+
+    const startTime = Math.max(audioCtx.currentTime, nextPlayTime);
+    source.start(startTime);
+    nextPlayTime = startTime + audioBuffer.duration;
+    activeSources.push(source);
+  }
+
+  function stopAllAudioPlayback() {
+    activeSources.forEach(src => { try { src.stop(); } catch (e) {} });
+    activeSources = [];
+    if (audioCtx) nextPlayTime = audioCtx.currentTime;
+  }
+
+  function floatTo16BitPCM(float32Array) {
+    const buffer = new Int16Array(float32Array.length);
+    for (let i = 0; i < float32Array.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Array[i]));
+      buffer[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return buffer;
+  }
+
+  function arrayBufferToBase64(buffer) {
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  function stopSession() {
+    stopAllAudioPlayback();
+    if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (ws) { ws.close(); ws = null; }
+    if (micCtx) { micCtx.close(); micCtx = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    setStatus("Call ended. Click below to start a new voice session.", false);
+  }
+})();
+</script>
+</body>
+</html>
