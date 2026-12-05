@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoxScale — Gemini Live Browser Voice Concierge</title>
+  <title>VoxScale — Enterprise Frontline Voice Concierge (Gemini Live)</title>
   <style>
     :root {
       --bg: #0b1120;
@@ -14,6 +14,7 @@
       --text: #f8fafc;
       --muted: #94a3b8;
       --success: #22c55e;
+      --warning: #f59e0b;
       --danger: #ef4444;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -22,10 +23,10 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.6;
-      padding: 40px 20px;
+      padding: 36px 20px 100px;
     }
     .container {
-      max-width: 820px;
+      max-width: 900px;
       margin: 0 auto;
     }
     .badge {
@@ -37,31 +38,43 @@
       border-radius: 999px;
       font-size: 13px;
       font-weight: 600;
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     h1 {
-      font-size: 2.2rem;
+      font-size: 2.15rem;
       line-height: 1.2;
-      margin-bottom: 12px;
+      margin-bottom: 10px;
     }
     .subtitle {
       color: var(--muted);
-      font-size: 1.05rem;
-      margin-bottom: 32px;
+      font-size: 1.02rem;
+      margin-bottom: 28px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 20px;
+      margin-bottom: 24px;
+    }
+    @media (max-width: 780px) {
+      .grid-2 { grid-template-columns: 1fr; }
     }
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: 16px;
-      padding: 24px;
-      margin-bottom: 24px;
+      padding: 22px;
+      margin-bottom: 22px;
     }
     .card h2 {
-      font-size: 1.15rem;
+      font-size: 1.1rem;
       margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
     }
     .form-group {
-      margin-bottom: 16px;
+      margin-bottom: 14px;
     }
     label {
       display: block;
@@ -72,7 +85,7 @@
     }
     input, select {
       width: 100%;
-      padding: 10px 14px;
+      padding: 10px 13px;
       border-radius: 10px;
       border: 1px solid #334155;
       background: #0f172a;
@@ -90,24 +103,63 @@
     }
     .steps {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 14px;
+      margin-top: 10px;
     }
     .step-box {
       background: #0f172a;
       border: 1px solid #1e293b;
-      padding: 16px;
+      padding: 15px;
       border-radius: 12px;
     }
     .step-box strong {
       display: block;
       color: #60a5fa;
       margin-bottom: 6px;
+      font-size: 14px;
     }
     .step-box p {
       font-size: 13px;
       color: var(--muted);
+    }
+
+    /* Live Enterprise Telemetry / Tool Audit Log */
+    #agent-telemetry {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
+      height: 295px;
+      overflow-y: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+    }
+    .log-entry {
+      padding: 8px 10px;
+      border-radius: 8px;
+      margin-bottom: 8px;
+      background: #111827;
+      border-left: 3px solid #3b82f6;
+      color: #e2e8f0;
+    }
+    .log-entry.warn { border-left-color: var(--warning); }
+    .log-entry.escalate { border-left-color: var(--danger); background: rgba(239, 68, 68, 0.12); }
+    .log-entry.success { border-left-color: var(--success); }
+    .log-time { color: #64748b; font-size: 11px; margin-bottom: 2px; }
+
+    .state-pill {
+      font-size: 11px;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: rgba(34, 197, 94, 0.15);
+      color: #4ade80;
+      border: 1px solid rgba(34, 197, 94, 0.3);
+    }
+    .state-pill.escalated {
+      background: rgba(239, 68, 68, 0.2);
+      color: #f87171;
+      border-color: rgba(239, 68, 68, 0.45);
     }
 
     /* Floating Voice Widget */
@@ -119,13 +171,13 @@
     }
     #tts-widget-card {
       display: none;
-      width: 320px;
+      width: 340px;
       background: #0f172a;
       color: #f8fafc;
       border-radius: 16px;
       padding: 18px;
       margin-bottom: 12px;
-      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.45);
+      box-shadow: 0 20px 35px rgba(0, 0, 0, 0.55);
       border: 1px solid #1e293b;
     }
     #tts-widget-card.open {
@@ -159,6 +211,10 @@
       background: var(--success);
       box-shadow: 0 0 10px var(--success);
     }
+    .tts-dot.escalated {
+      background: var(--danger);
+      box-shadow: 0 0 10px var(--danger);
+    }
     .tts-close {
       background: none;
       border: none;
@@ -173,8 +229,8 @@
       padding: 10px 12px;
       border-radius: 10px;
       margin-bottom: 14px;
-      line-height: 1.4;
-      min-height: 44px;
+      line-height: 1.45;
+      min-height: 48px;
       word-break: break-word;
     }
     .tts-controls {
@@ -202,7 +258,7 @@
       font-size: 14px;
       font-weight: 600;
       cursor: pointer;
-      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.4);
+      box-shadow: 0 10px 25px rgba(37, 99, 235, 0.45);
       display: flex;
       align-items: center;
       gap: 8px;
@@ -213,49 +269,81 @@
 <body>
 
 <div class="container">
-  <span class="badge">Build with Google Gemini • Live Demo</span>
-  <h1>VoxScale — Zero-Latency Browser Voice Concierge</h1>
+  <span class="badge">Build with Google Gemini • Enterprise Prototype</span>
+  <h1>VoxScale — Frontline Operations & Triage Voice Concierge</h1>
   <p class="subtitle">
-    Replace static 10-field contact forms and hold queues with an embeddable, interruptible Gemini Live voice agent that logs qualified leads straight into Google Sheets.
+    A zero-latency Gemini Multimodal Live frontline agent with multi-step CRM/slot validation, mandatory spoken read-back verification, human handoff escalation, and native Indic multilingual fluency.
   </p>
 
-  <div class="card">
-    <h2>1. Live Sandbox Configuration (Judge & Developer Test)</h2>
-    <div class="form-group">
-      <label for="api-key-input">Google Gemini API Key *</label>
-      <input type="password" id="api-key-input" placeholder="AIzaSy..." />
-      <div class="hint">Stored locally in your browser session only — never committed to GitHub.</div>
+  <div class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+      <h2>1. Live Sandbox Configuration</h2>
+      <div class="form-group">
+        <label for="api-key-input">Google Gemini API Key *</label>
+        <input type="password" id="api-key-input" placeholder="AIzaSy..." />
+        <div class="hint">Stored in browser sessionStorage only — never committed to GitHub.</div>
+      </div>
+      <div class="form-group">
+        <label for="webhook-url-input">Google Apps Script Web App URL (Optional CRM & Slots)</label>
+        <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/.../exec" />
+        <div class="hint">Leave blank for built-in sandbox simulation, or paste Code.gs URL for live Sheets logging.</div>
+      </div>
+      <div class="grid-2" style="margin-bottom:0; gap:12px;">
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="language-select">Language Mode (Indic + English)</label>
+          <select id="language-select">
+            <option value="Auto-Detect (English, Hindi, Hinglish, or regional Indic)" selected>Auto-Detect (EN / हिंदी / Hinglish)</option>
+            <option value="Hindi (हिंदी) — speak natural conversational Hindi">हिंदी (Hindi)</option>
+            <option value="Punjabi (ਪੰਜਾਬੀ) — speak natural conversational Punjabi">ਪੰਜਾਬੀ (Punjabi)</option>
+            <option value="Tamil (தமிழ்) — speak natural conversational Tamil">தமிழ் (Tamil)</option>
+            <option value="Telugu (తెలుగు) — speak natural conversational Telugu">తెలుగు (Telugu)</option>
+            <option value="Bengali (বাংলা) — speak natural conversational Bengali">বাংলা (Bengali)</option>
+          </select>
+        </div>
+        <div class="form-group" style="margin-bottom:0;">
+          <label for="voice-select">Agent Voice Persona</label>
+          <select id="voice-select">
+            <option value="Puck" selected>Puck (Conversational & Upbeat)</option>
+            <option value="Kore">Kore (Warm & Professional)</option>
+            <option value="Charon">Charon (Deep & Calm)</option>
+            <option value="Aoede">Aoede (Clear & Expressive)</option>
+          </select>
+        </div>
+      </div>
     </div>
-    <div class="form-group">
-      <label for="webhook-url-input">Google Apps Script Web App URL (Optional for CRM Logging)</label>
-      <input type="url" id="webhook-url-input" placeholder="https://script.google.com/macros/s/.../exec" />
-      <div class="hint">Leave blank to test voice Q&A only, or paste your deployed Code.gs URL to log leads live to Google Sheets.</div>
-    </div>
-    <div class="form-group">
-      <label for="voice-select">Agent Voice Persona</label>
-      <select id="voice-select">
-        <option value="Puck" selected>Puck (Conversational & Upbeat)</option>
-        <option value="Kore">Kore (Warm & Professional)</option>
-        <option value="Charon">Charon (Deep & Calm)</option>
-        <option value="Aoede">Aoede (Clear & Expressive)</option>
-      </select>
+
+    <div class="card" style="margin-bottom:0;">
+      <h2>
+        <span>2. Live Agent Tool & Escalation Feed</span>
+        <span id="routing-pill" class="state-pill">AI Frontline Active</span>
+      </h2>
+      <div id="agent-telemetry">
+        <div class="log-entry">
+          <div class="log-time">System Ready</div>
+          <div>Awaiting voice session. Multi-step tools armed: <b>check_crm_and_slots</b>, <b>confirm_and_log_ticket</b>, and <b>escalate_to_human</b>.</div>
+        </div>
+      </div>
     </div>
   </div>
 
   <div class="card">
-    <h2>2. Try These Voice Prompts</h2>
+    <h2>3. Enterprise Frontline Scenarios to Test</h2>
     <div class="steps">
       <div class="step-box">
-        <strong>Step 1: Open Mic</strong>
-        <p>Click "Talk to AI" in the bottom-right corner and allow microphone access.</p>
+        <strong>A. Multi-Step Booking + Read-Back</strong>
+        <p>Say: "I need an enterprise AI voice deployment slot tomorrow." Share your email & slot; the agent checks availability, reads back your details for confirmation, and generates a Ticket ID.</p>
       </div>
       <div class="step-box">
-        <strong>Step 2: Ask & Interrupt</strong>
-        <p>Ask: "What does TestToScale do?" — then interrupt mid-sentence to test sub-second barge-in.</p>
+        <strong>B. Indic / Hinglish Switching</strong>
+        <p>Speak in Hindi or Hinglish: "Namaste, mujhe apne customer support ke liye voice agent chahiye." The agent switches seamlessly mid-call.</p>
       </div>
       <div class="step-box">
-        <strong>Step 3: Book a Call</strong>
-        <p>Say: "I want a technical SEO and AI audit" and share your name & email to trigger Google Sheets logging.</p>
+        <strong>C. Priority Human Handoff</strong>
+        <p>Say: "Our production API is down and I need to speak with a senior human manager right now." Triggers priority escalation & live queue routing.</p>
+      </div>
+      <div class="step-box">
+        <strong>D. Sub-Second Barge-In</strong>
+        <p>Interrupt the agent mid-sentence at any point—Web Audio buffers flush immediately so the agent listens and pivots naturally.</p>
       </div>
     </div>
   </div>
@@ -267,7 +355,7 @@
     <div class="tts-header">
       <div class="tts-title">
         <span id="tts-dot" class="tts-dot"></span>
-        <span>VoxScale AI Concierge</span>
+        <span>VoxScale Frontline Desk</span>
       </div>
       <button class="tts-close" id="tts-close-btn" aria-label="Close">&times;</button>
     </div>
@@ -279,30 +367,37 @@
   </div>
 
   <button id="tts-launcher">
-    <span>🎙️ Talk to AI</span>
+    <span>🎙️ Talk to Frontline AI</span>
   </button>
 </div>
 
 <script>
 (() => {
   const LIVE_MODEL = "models/gemini-2.5-flash-native-audio-preview-12-2025";
-  const SYSTEM_INSTRUCTION = `
-    You are the live voice concierge for TestToScale (testtoscale.agency).
-    Keep every spoken response crisp, warm, and under 2-3 short sentences so conversation flows naturally.
 
-    WHAT WE DO:
-    - We help B2B and tech companies scale through AI agent workflows, Answer Engine Optimization (AEO/GEO), Technical SEO, and Systems Assurance.
-    - We build custom browser voice receptionists, automated outreach pipelines, and search visibility systems for US, UK, EU, UAE, and global teams.
+  function buildSystemInstruction(selectedLanguage) {
+    return `
+      You are VoxScale, the Senior Frontline Operations & Customer Triage Concierge for TestToScale Enterprise Systems.
+      Keep every spoken response crisp, empathetic, and under 2-3 short sentences so spoken dialogue feels natural.
 
-    YOUR GOAL:
-    1. Answer visitor questions clearly without jargon.
-    2. If a visitor expresses interest in a quote, audit, or strategy call, ask for their Name, Email address, and what they want to scale.
-    3. Once you have at least their Name and Email, IMMEDIATELY call the "log_lead_to_sheet" tool.
-    4. After logging the lead, confirm verbally that our team has received their details and will follow up shortly.
-  `;
+      LANGUAGE & INDIC FLUENCY POLICY:
+      - Primary Mode: ${selectedLanguage}.
+      - If the caller speaks in Hindi, Hinglish, Punjabi, Tamil, Telugu, Bengali, or switches languages mid-call, respond fluently in their exact language and register while keeping technical terms clear.
+
+      OPERATIONAL WORKFLOW (STRICTLY FOLLOW ALL 4 STEPS):
+      1. TRIAGE & QUALIFY: Identify whether the caller needs (a) an Enterprise Consultation / Demo Slot, (b) an Existing Account / Ticket Status Check, or (c) Urgent Incident Escalation. Collect their Name, Email address, Company, and preferred time/date (if booking).
+      2. CRM & SLOT VALIDATION: Before confirming any appointment or account action, ALWAYS call "check_crm_and_slots" with their email and preferred date/time so you can verify existing account tier and real open slots.
+      3. MANDATORY SPOKEN READ-BACK VERIFICATION: Before calling "confirm_and_log_ticket", you MUST verbally read back all captured details to the caller (Full Name, Email Address, Company, Issue/Service, and Selected Slot) and ask: "Does everything sound accurate before I lock this in?" Wait for their verbal "Yes" or correction.
+      4. FINAL COMMIT & TICKET ID: Once the caller confirms the read-back, call "confirm_and_log_ticket" and verbally share their generated Ticket Reference ID (e.g., VS-4821).
+
+      HUMAN HANDOFF & ESCALATION PROTOCOL:
+      - If the caller explicitly asks to speak to a human manager/specialist, reports a critical production outage, or expresses strong frustration, IMMEDIATELY call "escalate_to_human" with urgency="HIGH", verbally reassure them with their Priority Escalation ID, and inform them a human specialist is joining the queue.
+    `;
+  }
 
   const apiKeyInput = document.getElementById("api-key-input");
   const webhookInput = document.getElementById("webhook-url-input");
+  const languageSelect = document.getElementById("language-select");
   const voiceSelect = document.getElementById("voice-select");
   const launcher = document.getElementById("tts-launcher");
   const card = document.getElementById("tts-widget-card");
@@ -311,6 +406,8 @@
   const stopBtn = document.getElementById("tts-stop-btn");
   const statusEl = document.getElementById("tts-status");
   const dotEl = document.getElementById("tts-dot");
+  const telemetryEl = document.getElementById("agent-telemetry");
+  const routingPill = document.getElementById("routing-pill");
 
   apiKeyInput.value = sessionStorage.getItem("gemini_api_key") || "";
   webhookInput.value = sessionStorage.getItem("apps_script_url") || "";
@@ -334,9 +431,18 @@
   startBtn.addEventListener("click", startSession);
   stopBtn.addEventListener("click", () => stopSession("Call ended. Click below to start a new voice session."));
 
-  function setStatus(text, isLive = false) {
+  function addTelemetryLog(title, detail, type = "info") {
+    const entry = document.createElement("div");
+    entry.className = `log-entry ${type}`;
+    const time = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    entry.innerHTML = `<div class="log-time">${time} • ${title}</div><div>${detail}</div>`;
+    telemetryEl.prepend(entry);
+  }
+
+  function setStatus(text, isLive = false, isEscalated = false) {
     statusEl.textContent = text;
-    dotEl.classList.toggle("active", isLive);
+    dotEl.classList.toggle("active", isLive && !isEscalated);
+    dotEl.classList.toggle("escalated", isEscalated);
     startBtn.style.display = isLive ? "none" : "block";
     stopBtn.style.display = isLive ? "block" : "none";
   }
@@ -350,8 +456,11 @@
     }
 
     try {
+      routingPill.textContent = "AI Frontline Active";
+      routingPill.classList.remove("escalated");
       setStatus("Requesting microphone access...");
       isSetupComplete = false;
+
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 24000 });
       await audioCtx.resume();
       nextPlayTime = audioCtx.currentTime;
@@ -366,7 +475,7 @@
 
       ws.onopen = () => {
         sendSetupMessage();
-        setStatus("Initializing voice session...");
+        setStatus("Initializing frontline persona & tools...");
       };
 
       ws.onmessage = async (event) => {
@@ -376,7 +485,8 @@
         if (response.setupComplete && !isSetupComplete) {
           isSetupComplete = true;
           startMicStreaming();
-          setStatus("Connected! Speak now — ask anything.", true);
+          setStatus("Connected! Speak in English, Hindi, or any Indic language.", true);
+          addTelemetryLog("Session Connected", `Language: ${languageSelect.value.split("—")[0].trim()} | Persona: ${voiceSelect.value}`, "success");
         }
 
         handleServerMessage(response);
@@ -387,11 +497,10 @@
       };
 
       ws.onclose = (event) => {
-        console.warn("WebSocket closed:", event.code, event.reason);
         const reasonMsg = event.reason
           ? `Disconnected (${event.code}): ${event.reason}`
           : event.code !== 1000 && event.code !== 1005
-            ? `Disconnected (code ${event.code}). Check API key & model access.`
+            ? `Disconnected (code ${event.code}). Verify API key permissions.`
             : "Call ended. Click below to start a new voice session.";
         stopSession(reasonMsg);
       };
@@ -414,168 +523,23 @@
           }
         },
         systemInstruction: {
-          parts: [{ text: SYSTEM_INSTRUCTION }]
+          parts: [{ text: buildSystemInstruction(languageSelect.value) }]
         },
         tools: [{
-          functionDeclarations: [{
-            name: "log_lead_to_sheet",
-            description: "Logs a prospective client's contact info and inquiry summary into Google Sheets.",
-            parameters: {
-              type: "OBJECT",
-              properties: {
-                name: { type: "STRING", description: "Visitor's full name" },
-                email: { type: "STRING", description: "Visitor's email address" },
-                company: { type: "STRING", description: "Visitor's company or website URL if mentioned" },
-                service_interest: { type: "STRING", description: "Service they want (e.g., AI Voice Agent, AEO/GEO, SEO)" },
-                summary: { type: "STRING", description: "Brief 1-2 sentence summary of their needs" }
-              },
-              required: ["name", "email", "summary"]
-            }
-          }]
-        }]
-      }
-    };
-    ws.send(JSON.stringify(setupPayload));
-  }
-
-  async function handleServerMessage(msg) {
-    if (msg.serverContent?.interrupted) {
-      stopAllAudioPlayback();
-      return;
-    }
-
-    const parts = msg.serverContent?.modelTurn?.parts || [];
-    for (const part of parts) {
-      if (part.inlineData && part.inlineData.mimeType?.startsWith("audio/pcm")) {
-        playPcm24kChunk(part.inlineData.data);
-      }
-    }
-
-    if (msg.toolCall?.functionCalls) {
-      for (const call of msg.toolCall.functionCalls) {
-        if (call.name === "log_lead_to_sheet") {
-          setStatus("Logging lead details...", true);
-          const result = await postLeadToAppsScript(call.args);
-
-          ws.send(JSON.stringify({
-            toolResponse: {
-              functionResponses: [{
-                id: call.id,
-                name: call.name,
-                response: { result }
-              }]
-            }
-          }));
-          setStatus("Lead captured! Listening...", true);
-        }
-      }
-    }
-  }
-
-  async function postLeadToAppsScript(leadData) {
-    const webhookUrl = webhookInput.value.trim();
-    if (!webhookUrl) {
-      console.log("Demo Mode Lead Captured:", leadData);
-      return { status: "success", message: "Lead captured in demo mode (no webhook URL configured)." };
-    }
-    try {
-      const res = await fetch(webhookUrl, {
-        method: "POST",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(leadData)
-      });
-      return await res.json();
-    } catch (err) {
-      console.error("Apps Script Error:", err);
-      return { status: "error", message: "Failed to log lead to webhook." };
-    }
-  }
-
-  function startMicStreaming() {
-    micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
-    const source = micCtx.createMediaStreamSource(micStream);
-    scriptProcessor = micCtx.createScriptProcessor(4096, 1, 1);
-
-    scriptProcessor.onaudioprocess = (e) => {
-      if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
-      const float32 = e.inputBuffer.getChannelData(0);
-      const pcm16 = floatTo16BitPCM(float32);
-      const base64Audio = arrayBufferToBase64(pcm16.buffer);
-
-      ws.send(JSON.stringify({
-        realtimeInput: {
-          mediaChunks: [{
-            mimeType: "audio/pcm;rate=16000",
-            data: base64Audio
-          }]
-        }
-      }));
-    };
-
-    source.connect(scriptProcessor);
-    scriptProcessor.connect(micCtx.destination);
-  }
-
-  function playPcm24kChunk(base64Data) {
-    if (!audioCtx) return;
-    const binary = atob(base64Data);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-
-    const int16 = new Int16Array(bytes.buffer);
-    const float32 = new Float32Array(int16.length);
-    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
-
-    const audioBuffer = audioCtx.createBuffer(1, float32.length, 24000);
-    audioBuffer.getChannelData(0).set(float32);
-
-    const source = audioCtx.createBufferSource();
-    source.buffer = audioBuffer;
-    source.connect(audioCtx.destination);
-
-    const startTime = Math.max(audioCtx.currentTime, nextPlayTime);
-    source.start(startTime);
-    nextPlayTime = startTime + audioBuffer.duration;
-    activeSources.push(source);
-  }
-
-  function stopAllAudioPlayback() {
-    activeSources.forEach(src => { try { src.stop(); } catch (e) {} });
-    activeSources = [];
-    if (audioCtx) nextPlayTime = audioCtx.currentTime;
-  }
-
-  function floatTo16BitPCM(float32Array) {
-    const buffer = new Int16Array(float32Array.length);
-    for (let i = 0; i < float32Array.length; i++) {
-      const s = Math.max(-1, Math.min(1, float32Array[i]));
-      buffer[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
-    }
-    return buffer;
-  }
-
-  function arrayBufferToBase64(buffer) {
-    let binary = "";
-    const bytes = new Uint8Array(buffer);
-    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
-    return btoa(binary);
-  }
-
-  function stopSession(statusMsg = "Call ended. Click below to start a new voice session.") {
-    isSetupComplete = false;
-    stopAllAudioPlayback();
-    if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
-    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
-    if (ws) {
-      ws.onclose = null;
-      ws.close();
-      ws = null;
-    }
-    if (micCtx) { micCtx.close(); micCtx = null; }
-    if (audioCtx) { audioCtx.close(); audioCtx = null; }
-    setStatus(statusMsg, false);
-  }
-})();
-</script>
-</body>
-</html>
+          functionDeclarations: [
+            {
+              name: "check_crm_and_slots",
+              description: "Checks existing customer CRM status by email and validates available enterprise consultation slots before booking.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  email: { type: "STRING", description: "Caller's email address to check CRM history" },
+                  preferred_day: { type: "STRING", description: "Requested day or date (e.g., Tomorrow, Monday)" }
+                },
+                required: ["email"]
+              }
+            },
+            {
+              name: "confirm_and_log_ticket",
+              description: "Commits the verified ticket or consultation slot into Google Sheets CRM ONLY AFTER spoken read-back confirmation from the caller.",
+              par
