@@ -542,4 +542,224 @@
             {
               name: "confirm_and_log_ticket",
               description: "Commits the verified ticket or consultation slot into Google Sheets CRM ONLY AFTER spoken read-back confirmation from the caller.",
-              par
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  name: { type: "STRING", description: "Verified caller full name" },
+                  email: { type: "STRING", description: "Verified caller email address" },
+                  company: { type: "STRING", description: "Company or organization name" },
+                  service_interest: { type: "STRING", description: "Requested workflow, deployment, or support category" },
+                  confirmed_slot: { type: "STRING", description: "Confirmed appointment date and time slot" },
+                  language_used: { type: "STRING", description: "Language spoken during the call" },
+                  summary: { type: "STRING", description: "Concise operational summary of caller requirements" }
+                },
+                required: ["name", "email", "summary"]
+              }
+            },
+            {
+              name: "escalate_to_human",
+              description: "Immediately routes the caller to a human specialist queue when requested or when an urgent enterprise blocker/frustration is detected.",
+              parameters: {
+                type: "OBJECT",
+                properties: {
+                  caller_name: { type: "STRING", description: "Caller name if provided" },
+                  email: { type: "STRING", description: "Caller email if provided" },
+                  reason: { type: "STRING", description: "Reason for human handoff or escalation" },
+                  urgency: { type: "STRING", description: "HIGH or CRITICAL" }
+                },
+                required: ["reason", "urgency"]
+              }
+            }
+          ]
+        }]
+      }
+    };
+    ws.send(JSON.stringify(setupPayload));
+  }
+
+  async function handleServerMessage(msg) {
+    if (msg.serverContent?.interrupted) {
+      stopAllAudioPlayback();
+      addTelemetryLog("Barge-In Detected", "Caller interrupted agent — audio playback buffer flushed immediately.", "warn");
+      return;
+    }
+
+    const parts = msg.serverContent?.modelTurn?.parts || [];
+    for (const part of parts) {
+      if (part.inlineData && part.inlineData.mimeType?.startsWith("audio/pcm")) {
+        playPcm24kChunk(part.inlineData.data);
+      }
+    }
+
+    if (msg.toolCall?.functionCalls) {
+      for (const call of msg.toolCall.functionCalls) {
+        let result;
+
+        if (call.name === "check_crm_and_slots") {
+          setStatus("Checking CRM & Calendar slots...", true);
+          addTelemetryLog("Tool: check_crm_and_slots", `Checking CRM & open slots for ${call.args.email}`, "info");
+          result = await executeBackendAction("check_crm_and_slots", call.args);
+          addTelemetryLog("CRM & Slot Result", `Tier: ${result.crm_tier} | Open Slots: ${result.available_slots.join(", ")}`, "success");
+          setStatus("Reading back details for confirmation...", true);
+        }
+
+        if (call.name === "confirm_and_log_ticket") {
+          setStatus("Committing verified ticket to CRM...", true);
+          result = await executeBackendAction("confirm_and_log_ticket", call.args);
+          addTelemetryLog("Ticket Confirmed", `ID: <b>${result.ticket_id}</b> | ${call.args.name} (${call.args.email}) — ${call.args.confirmed_slot || "Logged"}`, "success");
+          setStatus(`Confirmed (${result.ticket_id})! Listening...`, true);
+        }
+
+        if (call.name === "escalate_to_human") {
+          setStatus("Escalating to Human Specialist Queue...", true, true);
+          routingPill.textContent = "HUMAN HANDOFF ACTIVE";
+          routingPill.classList.add("escalated");
+          result = await executeBackendAction("escalate_to_human", call.args);
+          addTelemetryLog("HUMAN HANDOFF TRIGGERED", `Escalation ID: <b>${result.escalation_id}</b> | Reason: ${call.args.reason}`, "escalate");
+          setStatus(`Escalated (${result.escalation_id}) — Routing to Human Specialist`, true, true);
+        }
+
+        ws.send(JSON.stringify({
+          toolResponse: {
+            functionResponses: [{
+              id: call.id,
+              name: call.name,
+              response: { result }
+            }]
+          }
+        }));
+      }
+    }
+  }
+
+  async function executeBackendAction(action, payload) {
+    const webhookUrl = webhookInput.value.trim();
+
+    if (webhookUrl) {
+      try {
+        const res = await fetch(webhookUrl, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action, ...payload })
+        });
+        return await res.json();
+      } catch (err) {
+        console.error("Apps Script Error:", err);
+      }
+    }
+
+    // Built-in deterministic enterprise sandbox fallback when no webhook URL is supplied
+    const randomId = Math.floor(1000 + Math.random() * 9000);
+    if (action === "check_crm_and_slots") {
+      const isExisting = (payload.email || "").includes("@") && !payload.email.startsWith("new");
+      return {
+        status: "success",
+        crm_tier: isExisting ? "Enterprise Priority Account" : "New Enterprise Prospect",
+        available_slots: ["11:00 AM IST", "3:30 PM IST", "6:00 PM IST"]
+      };
+    }
+    if (action === "confirm_and_log_ticket") {
+      return {
+        status: "confirmed",
+        ticket_id: `VS-${randomId}`,
+        message: "Verified ticket committed to CRM."
+      };
+    }
+    if (action === "escalate_to_human") {
+      return {
+        status: "escalated",
+        escalation_id: `ESC-${randomId}`,
+        assigned_queue: "Tier-2 Enterprise Solutions Architect",
+        estimated_wait: "Under 90 seconds"
+      };
+    }
+  }
+
+  function startMicStreaming() {
+    micCtx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: 16000 });
+    const source = micCtx.createMediaStreamSource(micStream);
+    scriptProcessor = micCtx.createScriptProcessor(4096, 1, 1);
+
+    scriptProcessor.onaudioprocess = (e) => {
+      if (!ws || ws.readyState !== WebSocket.OPEN || !isSetupComplete) return;
+      const float32 = e.inputBuffer.getChannelData(0);
+      const pcm16 = floatTo16BitPCM(float32);
+      const base64Audio = arrayBufferToBase64(pcm16.buffer);
+
+      ws.send(JSON.stringify({
+        realtimeInput: {
+          mediaChunks: [{
+            mimeType: "audio/pcm;rate=16000",
+            data: base64Audio
+          }]
+        }
+      }));
+    };
+
+    source.connect(scriptProcessor);
+    scriptProcessor.connect(micCtx.destination);
+  }
+
+  function playPcm24kChunk(base64Data) {
+    if (!audioCtx) return;
+    const binary = atob(base64Data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+
+    const int16 = new Int16Array(bytes.buffer);
+    const float32 = new Float32Array(int16.length);
+    for (let i = 0; i < int16.length; i++) float32[i] = int16[i] / 32768.0;
+
+    const audioBuffer = audioCtx.createBuffer(1, float32.length, 24000);
+    audioBuffer.getChannelData(0).set(float32);
+
+    const source = audioCtx.createBufferSource();
+    source.buffer = audioBuffer;
+    source.connect(audioCtx.destination);
+
+    const startTime = Math.max(audioCtx.currentTime, nextPlayTime);
+    source.start(startTime);
+    nextPlayTime = startTime + audioBuffer.duration;
+    activeSources.push(source);
+  }
+
+  function stopAllAudioPlayback() {
+    activeSources.forEach(src => { try { src.stop(); } catch (e) {} });
+    activeSources = [];
+    if (audioCtx) nextPlayTime = audioCtx.currentTime;
+  }
+
+  function floatTo16BitPCM(float32Array) {
+    const buffer = new Int16Array(float32Array.length);
+    for (let i = 0; i < float32Array.length; i++) {
+      const s = Math.max(-1, Math.min(1, float32Array[i]));
+      buffer[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+    }
+    return buffer;
+  }
+
+  function arrayBufferToBase64(buffer) {
+    let binary = "";
+    const bytes = new Uint8Array(buffer);
+    for (let i = 0; i < bytes.byteLength; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary);
+  }
+
+  function stopSession(statusMsg = "Call ended. Click below to start a new voice session.") {
+    isSetupComplete = false;
+    stopAllAudioPlayback();
+    if (scriptProcessor) { scriptProcessor.disconnect(); scriptProcessor = null; }
+    if (micStream) { micStream.getTracks().forEach(t => t.stop()); micStream = null; }
+    if (ws) {
+      ws.onclose = null;
+      ws.close();
+      ws = null;
+    }
+    if (micCtx) { micCtx.close(); micCtx = null; }
+    if (audioCtx) { audioCtx.close(); audioCtx = null; }
+    setStatus(statusMsg, false, false);
+  }
+})();
+</script>
+</body>
+</html>
