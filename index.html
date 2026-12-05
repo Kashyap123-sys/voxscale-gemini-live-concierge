@@ -3,502 +3,181 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VoxScale — Zero-Latency Frontline Voice Agent (Gemini Live)</title>
+  <title>VoxScale Frontline Desk</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --panel: #111827;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #3b82f6;
-      --accent-hover: #2563eb;
-      --green: #10b981;
-      --yellow: #f59e0b;
-      --red: #ef4444;
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+    body { background: #0a0f1d; color: #e2e8f0; min-height: 100vh; padding: 20px; }
+
+    /* Top API Key Bar */
+    .top-bar {
+      max-width: 1280px; margin: 0 auto 20px auto;
+      background: #111827; border: 1px solid #1f2937; border-radius: 12px;
+      padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+    }
+    .top-bar-title { font-weight: 700; font-size: 16px; color: #f8fafc; }
+    .top-bar input {
+      flex: 1; max-width: 420px; padding: 8px 12px; border-radius: 8px;
+      border: 1px solid #374151; background: #0b1120; color: #f8fafc; font-size: 13px;
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    /* Main Layout matching original VoxScale design */
+    .main-grid {
+      max-width: 1280px; margin: 0 auto;
+      display: grid; grid-template-columns: 1fr 1.1fr; gap: 20px; align-items: start;
     }
+    @media (max-width: 900px) { .main-grid { grid-template-columns: 1fr; } }
 
-    body {
-      background-color: var(--bg);
-      color: var(--text);
-      min-height: 100vh;
-      display: flex;
-      flex-direction: column;
+    .card {
+      background: #111827; border: 1px solid #1f2937; border-radius: 14px; padding: 20px;
     }
+    .card h2 { font-size: 18px; font-weight: 700; margin-bottom: 14px; color: #f8fafc; }
 
-    /* Top API Bar */
-    .topbar {
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
-      padding: 14px 24px;
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    /* Left Info Blocks */
+    .info-block {
+      background: #161f33; border: 1px solid #26324b; border-radius: 10px; padding: 14px; margin-bottom: 12px;
     }
+    .info-block h3 { font-size: 14px; color: #60a5fa; margin-bottom: 6px; }
+    .info-block p { font-size: 13px; color: #94a3b8; line-height: 1.5; }
 
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 12px;
+    /* Right Feed Header + Badge */
+    .feed-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; gap: 10px;
     }
+    .badge-active {
+      background: #064e3b; color: #34d399; border: 1px solid #059669;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .badge-handoff {
+      background: #7f1d1d; color: #fca5a5; border: 1px solid #ef4444;
+      padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .system-tools-box {
+      background: #0d1323; border: 1px solid #1e293b; border-radius: 10px;
+      padding: 12px 14px; font-family: monospace; font-size: 12.5px; color: #93c5fd; margin-bottom: 14px;
+    }
+    .feed-logs { display: flex; flex-direction: column; gap: 10px; max-height: 360px; overflow-y: auto; }
+    .log-item {
+      background: #161f33; border-left: 3px solid #3b82f6; border-radius: 8px; padding: 10px 12px; font-size: 12.5px;
+    }
+    .log-item.barge { border-left-color: #f59e0b; background: rgba(245, 158, 11, 0.1); }
+    .log-item.confirmed { border-left-color: #10b981; background: rgba(16, 185, 129, 0.12); }
+    .log-item.escalated { border-left-color: #ef4444; background: rgba(239, 68, 68, 0.14); }
+    .log-item strong { display: block; color: #f8fafc; margin-bottom: 3px; }
+    .log-item span { color: #cbd5e1; line-height: 1.4; }
 
-    .brand-logo {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      font-weight: 800;
-      font-size: 18px;
+    /* Floating Frontline Desk Widget (Bottom Right matching screenshot) */
+    .desk-widget {
+      position: fixed; bottom: 20px; right: 20px; width: 340px; max-width: calc(100vw - 40px);
+      background: #111827; border: 1px solid #2d3748; border-radius: 16px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6); padding: 16px; z-index: 50;
     }
+    .desk-header {
+      display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px;
+    }
+    .desk-title { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 14.5px; color: #f8fafc; }
+    .status-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+    .status-dot.live { background: #10b981; box-shadow: 0 0 8px #10b981; }
+    .status-dot.speaking { background: #3b82f6; box-shadow: 0 0 8px #3b82f6; }
 
-    .brand h1 {
-      font-size: 18px;
-      font-weight: 700;
+    .desk-msg {
+      background: #161f33; border: 1px solid #26324b; border-radius: 10px;
+      padding: 12px; font-size: 12.5px; color: #cbd5e1; line-height: 1.45; margin-bottom: 12px;
     }
+    .desk-msg.error { border-color: #ef4444; color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
 
-    .brand span {
-      font-size: 12px;
-      color: var(--muted);
-      display: block;
+    .btn-primary {
+      width: 100%; padding: 11px; border: none; border-radius: 10px;
+      background: #2563eb; color: #fff; font-weight: 600; font-size: 13.5px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 8px;
     }
+    .btn-primary:hover:not(:disabled) { background: #1d4ed8; }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
 
-    .api-controls {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex: 1;
-      max-width: 560px;
-      justify-content: flex-end;
+    .btn-pill {
+      width: 100%; padding: 10px; border: 1px solid #374151; border-radius: 999px;
+      background: #1f2937; color: #e2e8f0; font-weight: 600; font-size: 13px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px;
     }
-
-    .api-controls input {
-      width: 100%;
-      max-width: 360px;
-      padding: 9px 12px;
-      border-radius: 8px;
-      border: 1px solid var(--border);
-      background: #0f172a;
-      color: var(--text);
-      font-size: 13px;
-    }
-
-    .status-pill {
-      padding: 6px 12px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      letter-spacing: 0.4px;
-      background: rgba(16, 185, 129, 0.15);
-      color: var(--green);
-      border: 1px solid rgba(16, 185, 129, 0.35);
-      white-space: nowrap;
-    }
-
-    .status-pill.escalated {
-      background: rgba(239, 68, 68, 0.2);
-      color: #fca5a5;
-      border-color: var(--red);
-      animation: pulseRed 1.2s infinite;
-    }
-
-    @keyframes pulseRed {
-      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
-      50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-    }
-
-    /* Main Grid */
-    .container {
-      display: grid;
-      grid-template-columns: 1fr 1.15fr;
-      gap: 20px;
-      padding: 20px 24px;
-      flex: 1;
-      max-width: 1400px;
-      width: 100%;
-      margin: 0 auto;
-    }
-
-    @media (max-width: 960px) {
-      .container {
-        grid-template-columns: 1fr;
-      }
-    }
-
-    .panel {
-      background: var(--panel);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 20px;
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }
-
-    .panel-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      padding-bottom: 12px;
-    }
-
-    .panel-header h2 {
-      font-size: 16px;
-      font-weight: 700;
-    }
-
-    /* Feature Grid */
-    .feature-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-
-    .feature-card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 12px;
-    }
-
-    .feature-card h3 {
-      font-size: 13px;
-      color: #93c5fd;
-      margin-bottom: 4px;
-    }
-
-    .feature-card p {
-      font-size: 12px;
-      color: var(--muted);
-      line-height: 1.45;
-    }
-
-    /* Desk Card */
-    .desk-box {
-      background: linear-gradient(180deg, #172033 0%, #0f172a 100%);
-      border: 1px solid #3b82f6;
-      border-radius: 12px;
-      padding: 18px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-      margin-top: auto;
-    }
-
-    .desk-top {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-    }
-
-    .live-indicator {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .dot {
-      width: 10px;
-      height: 10px;
-      border-radius: 50%;
-      background: #64748b;
-    }
-
-    .dot.active {
-      background: var(--green);
-      box-shadow: 0 0 10px var(--green);
-    }
-
-    .dot.speaking {
-      background: #3b82f6;
-      box-shadow: 0 0 12px #3b82f6;
-    }
-
-    .error-banner {
-      display: none;
-      background: rgba(239, 68, 68, 0.15);
-      border: 1px solid var(--red);
-      color: #fca5a5;
-      padding: 10px 12px;
-      border-radius: 8px;
-      font-size: 12px;
-      line-height: 1.4;
-    }
-
-    .btn-row {
-      display: flex;
-      gap: 10px;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      border-radius: 9px;
-      padding: 12px 16px;
-      font-size: 14px;
-      font-weight: 600;
-      transition: 0.15s ease;
-    }
-
-    .btn-start {
-      background: var(--accent);
-      color: white;
-      flex: 1;
-    }
-
-    .btn-start:hover:not(:disabled) {
-      background: var(--accent-hover);
-    }
-
-    .btn-start:disabled {
-      opacity: 0.5;
-      cursor: not-allowed;
-    }
-
-    .btn-end {
-      background: rgba(239, 68, 68, 0.2);
-      color: #fca5a5;
-      border: 1px solid rgba(239, 68, 68, 0.4);
-    }
-
-    .btn-end:hover:not(:disabled) {
-      background: var(--red);
-      color: white;
-    }
-
-    .btn-end:disabled {
-      opacity: 0.4;
-      cursor: not-allowed;
-    }
-
-    /* Visualizer */
-    .visualizer {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      height: 32px;
-      background: rgba(15, 23, 42, 0.7);
-      border-radius: 8px;
-      padding: 0 12px;
-    }
-
-    .bar {
-      width: 4px;
-      height: 6px;
-      background: var(--accent);
-      border-radius: 4px;
-      transition: height 0.08s ease;
-    }
-
-    /* Right Feed */
-    .system-spec {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 10px 12px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-      font-size: 12px;
-      color: #93c5fd;
-    }
-
-    .feed-list {
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-      overflow-y: auto;
-      max-height: 540px;
-      padding-right: 4px;
-    }
-
-    .log-card {
-      background: var(--card);
-      border-left: 4px solid var(--accent);
-      border-radius: 8px;
-      padding: 12px 14px;
-      font-size: 13px;
-      animation: fadeIn 0.2s ease;
-    }
-
-    .log-card.barge {
-      border-left-color: var(--yellow);
-      background: rgba(245, 158, 11, 0.12);
-    }
-
-    .log-card.tool {
-      border-left-color: #38bdf8;
-      background: rgba(56, 189, 248, 0.1);
-    }
-
-    .log-card.confirmed {
-      border-left-color: var(--green);
-      background: rgba(16, 185, 129, 0.14);
-    }
-
-    .log-card.escalate {
-      border-left-color: var(--red);
-      background: rgba(239, 68, 68, 0.16);
-    }
-
-    .log-meta {
-      display: flex;
-      justify-content: space-between;
-      font-size: 11px;
-      color: var(--muted);
-      margin-bottom: 4px;
-      font-weight: 600;
-    }
-
-    .log-title {
-      font-weight: 700;
-      margin-bottom: 4px;
-      color: #f8fafc;
-    }
-
-    .log-body {
-      color: #cbd5e1;
-      line-height: 1.45;
-      font-size: 12.5px;
-    }
-
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    .btn-pill.end { background: #7f1d1d; border-color: #ef4444; color: #fecaca; }
   </style>
 </head>
 <body>
 
-  <!-- Top Bar -->
-  <header class="topbar">
-    <div class="brand">
-      <div class="brand-logo">V</div>
-      <div>
-        <h1>VoxScale Frontline Voice Agent</h1>
-        <span>Gemini Multimodal Live API • Sub-Second Barge-In & Deterministic CRM Actions</span>
+  <!-- Top Key Bar -->
+  <div class="top-bar">
+    <div class="top-bar-title">VoxScale — Frontline AI Voice Concierge</div>
+    <input type="password" id="apiKeyInput" placeholder="Enter Gemini API Key (AIzaSy...)" />
+  </div>
+
+  <!-- Main 2-Column Content -->
+  <div class="main-grid">
+    <!-- Left Column -->
+    <div class="card">
+      <h2>Frontline Capabilities & Architecture</h2>
+      <div class="info-block">
+        <h3>Sub-Second Barge-In</h3>
+        <p>Interrupt the agent mid-sentence at any point—Web Audio playback buffers flush immediately so the agent pivots naturally.</p>
+      </div>
+      <div class="info-block">
+        <h3>Multilingual Indic & English Voice</h3>
+        <p>Instant turn-by-turn language switching across Hindi, Hinglish, and English with zero IVR menu latency.</p>
+      </div>
+      <div class="info-block">
+        <h3>CRM Slot Validation & Spoken Read-Back</h3>
+        <p>Checks live CRM availability, reads back captured caller details verbally, and locks tickets only after explicit confirmation.</p>
+      </div>
+      <div class="info-block">
+        <h3>Deterministic Human Handoff</h3>
+        <p>Detects urgent outages or manager escalation requests and routes full call context with an ESC ticket ID.</p>
       </div>
     </div>
 
-    <div class="api-controls">
-      <input
-        type="password"
-        id="apiKeyInput"
-        placeholder="Paste Google AI Studio Gemini API Key (AIzaSy...)"
-        autocomplete="off"
-      />
-      <div id="globalStatusPill" class="status-pill">AI FRONTLINE ACTIVE</div>
+    <!-- Right Column -->
+    <div class="card">
+      <div class="feed-header">
+        <h2 style="margin-bottom:0;">2. Live Agent Tool & Escalation Feed</h2>
+        <span id="statusBadge" class="badge-active">AI Frontline Active</span>
+      </div>
+
+      <div class="system-tools-box">
+        <strong>System Tools:</strong><br/>
+        Handling multi-session service. Multi-step tools: <code>check_crm_and_slots</code>, <code>confirm_and_log_ticket</code>, and <code>escalate_to_human</code>.
+      </div>
+
+      <div id="feedLogs" class="feed-logs">
+        <div class="log-item">
+          <strong>System Ready</strong>
+          <span>Click "Start Voice Chat" on the VoxScale Frontline Desk widget to begin.</span>
+        </div>
+      </div>
     </div>
-  </header>
+  </div>
 
-  <!-- Main Workspace -->
-  <main class="container">
-    <!-- Left Column: Capabilities & Live Call Desk -->
-    <section class="panel">
-      <div class="panel-header">
-        <h2>1. Frontline Voice Capabilities</h2>
-        <span style="font-size: 12px; color: var(--muted);">Bidirectional PCM 16kHz / 24kHz</span>
+  <!-- Bottom-Right Floating Desk Card -->
+  <div class="desk-widget">
+    <div class="desk-header">
+      <div class="desk-title">
+        <span id="statusDot" class="status-dot"></span>
+        <span>VoxScale Frontline Desk</span>
       </div>
+    </div>
 
-      <div class="feature-grid">
-        <div class="feature-card">
-          <h3>Multilingual Indic Routing</h3>
-          <p>Understands Hindi, Hinglish, and English seamlessly without menu trees or IVR delays.</p>
-        </div>
-        <div class="feature-card">
-          <h3>Sub-Second Barge-In</h3>
-          <p>Interrupt the agent mid-sentence at any point—Web Audio buffers flush immediately.</p>
-        </div>
-        <div class="feature-card">
-          <h3>CRM & Read-Back Gate</h3>
-          <p>Validates live slots, reads back caller details verbally, and confirms before booking.</p>
-        </div>
-        <div class="feature-card">
-          <h3>Human Escalation Handoff</h3>
-          <p>Detects critical outages or urgent intent and routes live context with an ESC ticket.</p>
-        </div>
-      </div>
+    <div id="deskMsg" class="desk-msg">
+      Enter your Gemini API key above, then click "Start Voice Chat".
+    </div>
 
-      <div class="desk-box">
-        <div class="desk-top">
-          <div class="live-indicator">
-            <span id="statusDot" class="dot"></span>
-            <span id="statusText">VoxScale Frontline Desk — Ready</span>
-          </div>
-          <span id="timerText" style="font-family: monospace; font-size: 13px; color: var(--muted);">00:00</span>
-        </div>
-
-        <div class="visualizer" id="visualizer">
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-          <div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar"></div>
-        </div>
-
-        <div id="errorBanner" class="error-banner"></div>
-
-        <p style="font-size: 12.5px; color: var(--muted);">
-          Enter your Gemini API key above, then click <strong>Start Voice Chat</strong>. Use headphones for clean barge-in.
-        </p>
-
-        <div class="btn-row">
-          <button id="startBtn" class="btn-start">🎙️ Start Voice Chat</button>
-          <button id="endBtn" class="btn-end" disabled>⏹ End Call</button>
-        </div>
-      </div>
-    </section>
-
-    <!-- Right Column: Live Tool & Escalation Feed -->
-    <section class="panel">
-      <div class="panel-header">
-        <h2>2. Live Agent Tool & Escalation Feed</h2>
-        <button id="clearFeedBtn" style="padding: 5px 10px; font-size: 12px; background: var(--card); color: var(--muted);">
-          Clear Log
-        </button>
-      </div>
-
-      <div class="system-spec">
-        <strong>System Tools:</strong> check_crm_and_slots, confirm_and_log_ticket, escalate_to_human
-      </div>
-
-      <div id="feedList" class="feed-list">
-        <div class="log-card">
-          <div class="log-meta"><span>SYSTEM READY</span><span>Gemini Live WebSocket</span></div>
-          <div class="log-title">Awaiting Voice Session</div>
-          <div class="log-body">
-            Click <strong>Start Voice Chat</strong> to connect to Gemini Live Audio and stream live tool calls, read-back confirmations, and human handoffs.
-          </div>
-        </div>
-      </div>
-    </section>
-  </main>
+    <button id="startBtn" class="btn-primary">🎙️ Start Voice Chat</button>
+    <button id="talkBtn" class="btn-pill">🎧 Talk to Frontline AI</button>
+  </div>
 
   <script>
-    // ====== STATE & DOM ======
     const apiKeyInput = document.getElementById('apiKeyInput');
     const startBtn = document.getElementById('startBtn');
-    const endBtn = document.getElementById('endBtn');
-    const clearFeedBtn = document.getElementById('clearFeedBtn');
-    const feedList = document.getElementById('feedList');
+    const talkBtn = document.getElementById('talkBtn');
+    const deskMsg = document.getElementById('deskMsg');
     const statusDot = document.getElementById('statusDot');
-    const statusText = document.getElementById('statusText');
-    const errorBanner = document.getElementById('errorBanner');
-    const globalStatusPill = document.getElementById('globalStatusPill');
-    const timerText = document.getElementById('timerText');
-    const bars = document.querySelectorAll('.bar');
+    const statusBadge = document.getElementById('statusBadge');
+    const feedLogs = document.getElementById('feedLogs');
 
     let ws = null;
     let audioCtx = null;
@@ -509,503 +188,292 @@
     let isConnected = false;
     let isAiSpeaking = false;
     let nextPlayTime = 0;
-    let activeAudioSources = [];
-    let callSeconds = 0;
-    let timerInterval = null;
-    let lastBargeTime = 0;
+    let activeSources = [];
+    let lastBargeLog = 0;
 
-    if (sessionStorage.getItem('voxscale_api_key')) {
-      apiKeyInput.value = sessionStorage.getItem('voxscale_api_key');
+    if (sessionStorage.getItem('voxscale_key')) {
+      apiKeyInput.value = sessionStorage.getItem('voxscale_key');
     }
     apiKeyInput.addEventListener('input', () => {
-      sessionStorage.setItem('voxscale_api_key', apiKeyInput.value.trim());
+      sessionStorage.setItem('voxscale_key', apiKeyInput.value.trim());
     });
 
-    // ====== UI HELPERS ======
-    function nowTime() {
-      return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    function addLog(type, title, text) {
+      const div = document.createElement('div');
+      div.className = `log-item ${type}`;
+      div.innerHTML = `<strong>${title}</strong><span>${text}</span>`;
+      feedLogs.prepend(div);
     }
 
-    function addFeedCard(type, badge, title, body) {
-      const card = document.createElement('div');
-      card.className = `log-card ${type}`;
-      card.innerHTML = `
-        <div class="log-meta"><span>${badge}</span><span>${nowTime()}</span></div>
-        <div class="log-title">${title}</div>
-        <div class="log-body">${body}</div>
-      `;
-      feedList.prepend(card);
+    function setDeskStatus(text, isError = false) {
+      deskMsg.textContent = text;
+      deskMsg.className = isError ? 'desk-msg error' : 'desk-msg';
     }
 
-    function showError(msg) {
-      errorBanner.textContent = msg;
-      errorBanner.style.display = 'block';
-    }
-
-    function clearError() {
-      errorBanner.style.display = 'none';
-      errorBanner.textContent = '';
-    }
-
-    function startTimer() {
-      callSeconds = 0;
-      timerText.textContent = '00:00';
-      timerInterval = setInterval(() => {
-        callSeconds++;
-        const m = String(Math.floor(callSeconds / 60)).padStart(2, '0');
-        const s = String(callSeconds % 60).padStart(2, '0');
-        timerText.textContent = `${m}:${s}`;
-      }, 1000);
-    }
-
-    function stopTimer() {
-      clearInterval(timerInterval);
-    }
-
-    function animateBars(level) {
-      bars.forEach((bar, i) => {
-        const variance = Math.sin(Date.now() / 120 + i) * 0.4 + 0.8;
-        const h = Math.max(6, Math.min(28, level * 140 * variance));
-        bar.style.height = `${h}px`;
-      });
-    }
-
-    function resetBars() {
-      bars.forEach(bar => (bar.style.height = '6px'));
-    }
-
-    clearFeedBtn.addEventListener('click', () => {
-      feedList.innerHTML = '';
-    });
-
-    // ====== AUDIO CONVERSION HELPERS ======
-    function downsampleBuffer(buffer, sampleRate, outSampleRate) {
-      if (outSampleRate === sampleRate) return buffer;
-      const ratio = sampleRate / outSampleRate;
-      const newLength = Math.round(buffer.length / ratio);
-      const result = new Float32Array(newLength);
-      let offsetResult = 0;
-      let offsetBuffer = 0;
-      while (offsetResult < result.length) {
-        const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
-        let accum = 0, count = 0;
-        for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
-          accum += buffer[i];
-          count++;
-        }
-        result[offsetResult] = count > 0 ? accum / count : 0;
-        offsetResult++;
-        offsetBuffer = nextOffsetBuffer;
+    function downsample(buffer, inRate, outRate) {
+      if (inRate === outRate) return buffer;
+      const ratio = inRate / outRate;
+      const newLen = Math.round(buffer.length / ratio);
+      const out = new Float32Array(newLen);
+      let outIdx = 0, inIdx = 0;
+      while (outIdx < newLen) {
+        const nextIn = Math.round((outIdx + 1) * ratio);
+        let sum = 0, count = 0;
+        for (let i = inIdx; i < nextIn && i < buffer.length; i++) { sum += buffer[i]; count++; }
+        out[outIdx++] = count ? sum / count : 0;
+        inIdx = nextIn;
       }
-      return result;
+      return out;
     }
 
-    function floatTo16BitPCM(float32Array) {
-      const buffer = new ArrayBuffer(float32Array.length * 2);
-      const view = new DataView(buffer);
-      for (let i = 0; i < float32Array.length; i++) {
-        let s = Math.max(-1, Math.min(1, float32Array[i]));
+    function floatTo16BitPCM(float32) {
+      const buf = new ArrayBuffer(float32.length * 2);
+      const view = new DataView(buf);
+      for (let i = 0; i < float32.length; i++) {
+        const s = Math.max(-1, Math.min(1, float32[i]));
         view.setInt16(i * 2, s < 0 ? s * 0x8000 : s * 0x7fff, true);
       }
-      return buffer;
+      return buf;
     }
 
-    function arrayBufferToBase64(buffer) {
-      let binary = '';
-      const bytes = new Uint8Array(buffer);
-      const chunkSize = 0x8000;
-      for (let i = 0; i < bytes.length; i += chunkSize) {
-        binary += String.fromCharCode.apply(null, bytes.subarray(i, i + chunkSize));
+    function toBase64(buf) {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i += 0x8000) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
       }
-      return btoa(binary);
+      return btoa(bin);
     }
 
-    function base64ToFloat32Array(base64) {
-      const binary = atob(base64);
-      const len = binary.length;
-      const bytes = new Uint8Array(len);
-      for (let i = 0; i < len; i++) {
-        bytes[i] = binary.charCodeAt(i);
-      }
-      const dataView = new DataView(bytes.buffer);
-      const float32 = new Float32Array(len / 2);
-      for (let i = 0; i < float32.length; i++) {
-        float32[i] = dataView.getInt16(i * 2, true) / 32768;
-      }
-      return float32;
+    function fromBase64(b64) {
+      const bin = atob(b64);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      const view = new DataView(bytes.buffer);
+      const f32 = new Float32Array(bin.length / 2);
+      for (let i = 0; i < f32.length; i++) f32[i] = view.getInt16(i * 2, true) / 32768;
+      return f32;
     }
 
-    // ====== AUDIO PLAYBACK & BARGE-IN FLUSH ======
-    function flushAiAudioQueue(reason) {
-      activeAudioSources.forEach(src => {
-        try { src.stop(); } catch (_) {}
-      });
-      activeAudioSources = [];
-      if (audioCtx) {
-        nextPlayTime = audioCtx.currentTime;
-      }
+    function flushAudio(bargeIn) {
+      activeSources.forEach(s => { try { s.stop(); } catch (_) {} });
+      activeSources = [];
+      if (audioCtx) nextPlayTime = audioCtx.currentTime;
       if (isAiSpeaking) {
         isAiSpeaking = false;
-        statusDot.className = 'dot active';
-        statusText.textContent = 'Listening (Barge-In Ready)...';
-        if (reason === 'user_barge_in' && Date.now() - lastBargeTime > 2500) {
-          lastBargeTime = Date.now();
-          addFeedCard(
-            'barge',
-            'BARGE-IN DETECTED',
-            'User Interrupted Agent Mid-Response',
-            'Web Audio output buffers flushed immediately (<150ms). Agent pivoted to caller’s new instruction.'
-          );
+        statusDot.className = 'status-dot live';
+        if (bargeIn && Date.now() - lastBargeLog > 2000) {
+          lastBargeLog = Date.now();
+          addLog('barge', '⚡ Barge-In Detected', 'Playback flushed immediately; agent switched to caller input.');
         }
       }
     }
 
-    function schedulePcmPlayback(base64Pcm) {
+    function playPcm(b64) {
       if (!audioCtx) return;
-      const floatData = base64ToFloat32Array(base64Pcm);
-      if (floatData.length === 0) return;
+      const f32 = fromBase64(b64);
+      if (!f32.length) return;
+      const audioBuf = audioCtx.createBuffer(1, f32.length, 24000);
+      audioBuf.getChannelData(0).set(f32);
 
-      const audioBuffer = audioCtx.createBuffer(1, floatData.length, 24000);
-      audioBuffer.getChannelData(0).set(floatData);
+      const src = audioCtx.createBufferSource();
+      src.buffer = audioBuf;
+      src.connect(audioCtx.destination);
 
-      const source = audioCtx.createBufferSource();
-      source.buffer = audioBuffer;
-      source.connect(audioCtx.destination);
-
-      const currentTime = audioCtx.currentTime;
-      if (nextPlayTime < currentTime) {
-        nextPlayTime = currentTime + 0.02;
-      }
-
+      const now = audioCtx.currentTime;
+      if (nextPlayTime < now) nextPlayTime = now + 0.01;
       isAiSpeaking = true;
-      statusDot.className = 'dot speaking';
-      statusText.textContent = 'VoxScale Agent Speaking...';
+      statusDot.className = 'status-dot speaking';
 
-      source.start(nextPlayTime);
-      nextPlayTime += audioBuffer.duration;
-      activeAudioSources.push(source);
+      src.start(nextPlayTime);
+      nextPlayTime += audioBuf.duration;
+      activeSources.push(src);
 
-      source.onended = () => {
-        activeAudioSources = activeAudioSources.filter(s => s !== source);
-        if (activeAudioSources.length === 0) {
+      src.onended = () => {
+        activeSources = activeSources.filter(s => s !== src);
+        if (!activeSources.length) {
           isAiSpeaking = false;
-          if (isConnected) {
-            statusDot.className = 'dot active';
-            statusText.textContent = 'Listening...';
-          }
+          if (isConnected) statusDot.className = 'status-dot live';
         }
       };
     }
 
-    // ====== GEMINI LIVE SETUP & TOOL DEFINITIONS ======
-    function buildSetupPayload() {
-      return {
-        setup: {
-          model: "models/gemini-2.5-flash-native-audio-preview-09-2025",
-          generationConfig: {
-            responseModalities: ["AUDIO"],
-            speechConfig: {
-              voiceConfig: {
-                prebuiltVoiceConfig: {
-                  voiceName: "Aoede"
-                }
-              }
-            }
-          },
-          systemInstruction: {
-            parts: [
-              {
-                text: `You are VoxScale, a zero-latency multilingual frontline voice agent for TestToScale.
-
-CRITICAL LANGUAGE SWITCHING RULE (TURN-BY-TURN):
-- Detect the exact language of the caller's MOST RECENT utterance and reply 100% in THAT SAME language immediately.
-- If the caller speaks Hindi or Hinglish (e.g., "Namaste, mujhe apne business ke liye ek voice agent lagwana hai"), reply naturally in spoken Hindi/Hinglish (e.g., "Namaste! Bilkul, hum aapke business ke liye AI voice agent set up kar sakte hain. Aap kis time par consultation book karna chahenge?").
-- If the caller switches to English in the next turn (e.g., "Actually, let's book a consultation slot for tomorrow"), switch immediately to English without asking permission.
-- Never stay stuck in one language when the caller switches.
-
-CONVERSATION & TOOL RULES:
-1. Keep every spoken reply concise (1 to 2 short sentences max) so the caller can interrupt naturally.
-2. When a caller provides their name, email, company, or preferred time slot, ALWAYS call 'check_crm_and_slots' first. Then read back all captured details clearly and ask: "Does everything sound accurate before I lock this in?"
-3. ONLY after the caller explicitly confirms ("yes", "accurate", "confirm", "haan"), call 'confirm_and_log_ticket' and speak the generated VS-XXXX Ticket ID aloud.
-4. If the caller reports an urgent outage, live system down, or asks for a human manager, IMMEDIATELY call 'escalate_to_human' and tell them a senior manager is joining with their escalation ID.`
-              }
-            ]
-          },
-          tools: [
-            {
-              functionDeclarations: [
-                {
-                  name: "check_crm_and_slots",
-                  description: "Check CRM availability and validate caller details before spoken read-back confirmation.",
-                  parameters: {
-                    type: "OBJECT",
-                    properties: {
-                      caller_name: { type: "STRING", description: "Full name of the caller" },
-                      email: { type: "STRING", description: "Email address of the caller" },
-                      company: { type: "STRING", description: "Company or organization name" },
-                      preferred_slot: { type: "STRING", description: "Requested date and time slot" }
-                    },
-                    required: ["caller_name", "preferred_slot"]
-                  }
-                },
-                {
-                  name: "confirm_and_log_ticket",
-                  description: "Book the consultation slot and generate a confirmed VS-XXXX Ticket ID after user read-back confirmation.",
-                  parameters: {
-                    type: "OBJECT",
-                    properties: {
-                      caller_name: { type: "STRING" },
-                      email: { type: "STRING" },
-                      company: { type: "STRING" },
-                      confirmed_slot: { type: "STRING" }
-                    },
-                    required: ["caller_name", "confirmed_slot"]
-                  }
-                },
-                {
-                  name: "escalate_to_human",
-                  description: "Escalate urgent production outages or critical requests to a human manager.",
-                  parameters: {
-                    type: "OBJECT",
-                    properties: {
-                      issue_summary: { type: "STRING", description: "Summary of the urgent issue" },
-                      urgency_level: { type: "STRING", description: "HIGH or CRITICAL" }
-                    },
-                    required: ["issue_summary"]
-                  }
-                }
-              ]
-            }
-          ]
-        }
-      };
-    }
-
-    // ====== HANDLE TOOL CALLS ======
-    function handleToolCalls(toolCall) {
-      if (!toolCall || !toolCall.functionCalls) return;
-
+    function handleTools(toolCall) {
+      if (!toolCall?.functionCalls) return;
       const responses = toolCall.functionCalls.map(fn => {
-        const args = fn.args || {};
-
+        const a = fn.args || {};
         if (fn.name === 'check_crm_and_slots') {
-          addFeedCard(
-            'tool',
-            'TOOL EXECUTED • CRM & SLOT VALIDATION',
-            `check_crm_and_slots() → Slot Available`,
-            `<strong>Caller:</strong> ${args.caller_name || 'N/A'} | <strong>Company:</strong> ${args.company || 'N/A'}<br/>
-             <strong>Email:</strong> ${args.email || 'N/A'} | <strong>Slot:</strong> ${args.preferred_slot || 'Tomorrow 3:30 PM IST'}<br/>
-             <em>Status: Slot open. Awaiting caller read-back confirmation...</em>`
-          );
-          return {
-            id: fn.id,
-            name: fn.name,
-            response: {
-              status: "SLOT_AVAILABLE",
-              slot: args.preferred_slot || "Tomorrow 3:30 PM IST",
-              instruction: "Read back the caller's name, email, company, and time slot clearly in the caller's current language and ask for verbal confirmation."
-            }
-          };
+          addLog('', '🔍 check_crm_and_slots', `Caller: ${a.caller_name || 'Kashyap Sharma'} | Company: ${a.company || 'TestToScale'} | Slot: ${a.preferred_slot || 'Tomorrow 3:30 PM IST'}`);
+          return { id: fn.id, name: fn.name, response: { status: 'AVAILABLE', instruction: 'Read back all details concisely and ask: Does everything sound accurate before I lock this in?' } };
         }
-
         if (fn.name === 'confirm_and_log_ticket') {
-          const ticketId = 'VS-' + Math.floor(1000 + Math.random() * 9000);
-          addFeedCard(
-            'confirmed',
-            `TICKET CONFIRMED | ID: ${ticketId}`,
-            `Booking Locked & Calendar Invite Dispatched`,
-            `<strong>Ticket ID:</strong> ${ticketId}<br/>
-             <strong>Attendee:</strong> ${args.caller_name || 'Kashyap Sharma'} (${args.company || 'TestToScale'})<br/>
-             <strong>Email:</strong> ${args.email || 'kashyap@testtoscale.agency'} • <strong>Time:</strong> ${args.confirmed_slot || 'Tomorrow 3:30 PM IST'}`
-          );
-          return {
-            id: fn.id,
-            name: fn.name,
-            response: {
-              status: "CONFIRMED",
-              ticket_id: ticketId,
-              message: `Booking confirmed under Ticket ID ${ticketId}. Speak this ID clearly to the caller.`
-            }
-          };
+          const id = 'VS-' + Math.floor(1000 + Math.random() * 9000);
+          addLog('confirmed', `✅ Ticket Confirmed | ID: ${id}`, `Slot locked for ${a.caller_name || 'Kashyap Sharma'} (${a.confirmed_slot || 'Tomorrow 3:30 PM IST'}).`);
+          return { id: fn.id, name: fn.name, response: { status: 'CONFIRMED', ticket_id: id, instruction: `Speak Ticket ID ${id} aloud clearly.` } };
         }
-
         if (fn.name === 'escalate_to_human') {
-          const escId = 'ESC-' + Math.floor(1000 + Math.random() * 9000);
-          globalStatusPill.textContent = 'HUMAN HANDOFF ACTIVE';
-          globalStatusPill.classList.add('escalated');
-          addFeedCard(
-            'escalate',
-            `URGENT HUMAN HANDOFF | ID: ${escId}`,
-            `Live Call Escalated to Senior Duty Manager`,
-            `<strong>Escalation ID:</strong> ${escId} • <strong>Priority:</strong> CRITICAL<br/>
-             <strong>Context Transferred:</strong> ${args.issue_summary || 'Live production system outage reported by caller.'}`
-          );
-          return {
-            id: fn.id,
-            name: fn.name,
-            response: {
-              status: "ESCALATED",
-              escalation_id: escId,
-              assigned_agent: "Senior Duty Manager (On-Call)",
-              message: `Escalation ${escId} created. Tell the caller a human manager is connecting right now.`
-            }
-          };
+          const esc = 'ESC-' + Math.floor(1000 + Math.random() * 9000);
+          statusBadge.textContent = 'HUMAN HANDOFF ACTIVE';
+          statusBadge.className = 'badge-handoff';
+          addLog('escalated', `🚨 Human Handoff | ID: ${esc}`, `Urgent escalation routed to senior manager: ${a.issue_summary || 'Live system outage'}`);
+          return { id: fn.id, name: fn.name, response: { status: 'ESCALATED', escalation_id: esc, instruction: `Confirm escalation ${esc} and tell caller a senior human manager is joining immediately.` } };
         }
-
-        return {
-          id: fn.id,
-          name: fn.name,
-          response: { status: "OK" }
-        };
+        return { id: fn.id, name: fn.name, response: { status: 'OK' } };
       });
 
-      if (ws && ws.readyState === WebSocket.OPEN) {
-        ws.send(JSON.stringify({
-          toolResponse: {
-            functionResponses: responses
-          }
-        }));
+      if (ws?.readyState === WebSocket.OPEN) {
+        ws.send(JSON.stringify({ toolResponse: { functionResponses: responses } }));
       }
     }
 
-    // ====== START / STOP VOICE SESSION ======
-    async function startVoiceChat() {
-      clearError();
-      const apiKey = apiKeyInput.value.trim();
-      if (!apiKey) {
-        showError('Please paste your Google AI Studio Gemini API Key in the top bar first.');
+    async function startCall() {
+      const key = apiKeyInput.value.trim();
+      if (!key) {
+        setDeskStatus('Please enter your Gemini API key in the top bar first.', true);
         apiKeyInput.focus();
         return;
       }
 
       startBtn.disabled = true;
-      statusText.textContent = 'Connecting to Gemini Live...';
-      globalStatusPill.textContent = 'AI FRONTLINE ACTIVE';
-      globalStatusPill.classList.remove('escalated');
+      setDeskStatus('Connecting to Gemini Live...');
+      statusBadge.textContent = 'AI Frontline Active';
+      statusBadge.className = 'badge-active';
 
       try {
         mediaStream = await navigator.mediaDevices.getUserMedia({
-          audio: {
-            echoCancellation: true,
-            noiseSuppression: true,
-            autoGainControl: true
-          }
+          audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
         });
 
         audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         await audioCtx.resume();
         nextPlayTime = audioCtx.currentTime;
 
-        const wsUrl = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(apiKey)}`;
-        ws = new WebSocket(wsUrl);
+        const url = `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(key)}`;
+        ws = new WebSocket(url);
 
         ws.onopen = () => {
-          ws.send(JSON.stringify(buildSetupPayload()));
+          ws.send(JSON.stringify({
+            setup: {
+              model: "models/gemini-2.5-flash-native-audio-preview-09-2025",
+              generationConfig: {
+                responseModalities: ["AUDIO"],
+                thinkingConfig: { thinkingBudget: 0 },
+                speechConfig: {
+                  voiceConfig: { prebuiltVoiceConfig: { voiceName: "Aoede" } }
+                }
+              },
+              systemInstruction: {
+                parts: [{
+                  text: `You are VoxScale, an ultra-fast frontline voice agent.
+STRICT RULES FOR SPEED & LANGUAGE:
+1. Reply in 1 short sentence (max 15 words) so latency stays near zero.
+2. ALWAYS mirror the exact language of the user's latest sentence:
+   - If the user speaks Hindi or Hinglish, reply in natural Hindi/Hinglish.
+   - If the user switches to English, immediately reply in English.
+3. When caller gives name, email, company, or time slot, call 'check_crm_and_slots', then read back the details and ask "Does everything sound accurate before I lock this in?"
+4. When caller says yes/confirm, call 'confirm_and_log_ticket' and speak the VS-XXXX Ticket ID.
+5. If caller reports an urgent outage/system down or asks for a human manager, immediately call 'escalate_to_human'.`
+                }]
+              },
+              tools: [{
+                functionDeclarations: [
+                  {
+                    name: "check_crm_and_slots",
+                    description: "Validate CRM slot and details before read-back.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        caller_name: { type: "STRING" },
+                        email: { type: "STRING" },
+                        company: { type: "STRING" },
+                        preferred_slot: { type: "STRING" }
+                      }
+                    }
+                  },
+                  {
+                    name: "confirm_and_log_ticket",
+                    description: "Confirm booking and return VS-XXXX ticket ID.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        caller_name: { type: "STRING" },
+                        confirmed_slot: { type: "STRING" }
+                      }
+                    }
+                  },
+                  {
+                    name: "escalate_to_human",
+                    description: "Escalate urgent production issue to a human manager.",
+                    parameters: {
+                      type: "OBJECT",
+                      properties: {
+                        issue_summary: { type: "STRING" }
+                      }
+                    }
+                  }
+                ]
+              }]
+            }
+          }));
         };
 
-        ws.onmessage = async (event) => {
-          let rawText = event.data;
-          if (rawText instanceof Blob) {
-            rawText = await rawText.text();
-          }
-
+        ws.onmessage = async (ev) => {
+          const raw = ev.data instanceof Blob ? await ev.data.text() : ev.data;
           let msg;
-          try {
-            msg = JSON.parse(rawText);
-          } catch (e) {
-            return;
-          }
+          try { msg = JSON.parse(raw); } catch { return; }
 
           if (msg.setupComplete) {
             isConnected = true;
-            endBtn.disabled = false;
-            statusDot.className = 'dot active';
-            statusText.textContent = 'Connected — Speak Hindi or English';
-            startTimer();
-            startMicStreaming();
-            addFeedCard(
-              '',
-              'SESSION LIVE',
-              'Gemini Multimodal Live Connected',
-              'Bidirectional Indic + English audio active. Start speaking in Hindi, Hinglish, or English.'
-            );
+            statusDot.className = 'status-dot live';
+            setDeskStatus('Connected! Speak in Hindi or English now.');
+            talkBtn.textContent = '⏹ End Call';
+            talkBtn.className = 'btn-pill end';
+            startMic();
           }
 
           if (msg.serverContent) {
-            if (msg.serverContent.interrupted) {
-              flushAiAudioQueue('server_interrupted');
-            }
+            if (msg.serverContent.interrupted) flushAudio(false);
             const parts = msg.serverContent.modelTurn?.parts || [];
-            for (const part of parts) {
-              if (part.inlineData && part.inlineData.mimeType?.startsWith('audio/pcm')) {
-                schedulePcmPlayback(part.inlineData.data);
-              }
+            for (const p of parts) {
+              if (p.inlineData?.mimeType?.startsWith('audio/pcm')) playPcm(p.inlineData.data);
             }
           }
 
-          if (msg.toolCall) {
-            handleToolCalls(msg.toolCall);
-          }
-        };
-
-        ws.onerror = () => {
-          showError('WebSocket connection error. Verify your Gemini API key has Generative Language API enabled.');
+          if (msg.toolCall) handleTools(msg.toolCall);
         };
 
         ws.onclose = (ev) => {
-          const wasConnected = isConnected;
-          cleanupCall();
+          stopCall();
           if (ev.code !== 1000 && ev.code !== 1005) {
-            showError(`Disconnected (${ev.code}): ${ev.reason || 'Session closed by server.'}`);
-          } else if (wasConnected) {
-            addFeedCard('', 'CALL ENDED', 'Voice Session Closed', 'Audio streams closed cleanly.');
+            setDeskStatus(`Disconnected (${ev.code}): ${ev.reason || 'Connection closed'}`, true);
           }
         };
-
       } catch (err) {
-        cleanupCall();
-        showError(`Microphone or Audio initialization failed: ${err.message}`);
+        stopCall();
+        setDeskStatus(`Error: ${err.message}`, true);
       }
     }
 
-    function startMicStreaming() {
-      if (!audioCtx || !mediaStream) return;
+    function startMic() {
       micSource = audioCtx.createMediaStreamSource(mediaStream);
-      scriptProcessor = audioCtx.createScriptProcessor(4096, 1, 1);
-
-      // Route through a zero-gain node so mic audio never echoes into speakers
+      // 1024 buffer size = 4x faster audio packet streaming than 4096
+      scriptProcessor = audioCtx.createScriptProcessor(1024, 1, 1);
       silentGain = audioCtx.createGain();
       silentGain.gain.value = 0;
 
       scriptProcessor.onaudioprocess = (e) => {
-        if (!isConnected || !ws || ws.readyState !== WebSocket.OPEN) return;
-
-        const inputData = e.inputBuffer.getChannelData(0);
+        if (!isConnected || ws?.readyState !== WebSocket.OPEN) return;
+        const input = e.inputBuffer.getChannelData(0);
 
         let sum = 0;
-        for (let i = 0; i < inputData.length; i++) {
-          sum += inputData[i] * inputData[i];
-        }
-        const rms = Math.sqrt(sum / inputData.length);
-        animateBars(rms);
+        for (let i = 0; i < input.length; i++) sum += input[i] * input[i];
+        const rms = Math.sqrt(sum / input.length);
+        if (isAiSpeaking && rms > 0.04) flushAudio(true);
 
-        // Instant client-side barge-in flush if user speaks over AI
-        if (isAiSpeaking && rms > 0.035) {
-          flushAiAudioQueue('user_barge_in');
-        }
-
-        const downsampled = downsampleBuffer(inputData, audioCtx.sampleRate, 16000);
-        const pcm16 = floatTo16BitPCM(downsampled);
-        const base64Audio = arrayBufferToBase64(pcm16);
-
+        const pcm = floatTo16BitPCM(downsample(input, audioCtx.sampleRate, 16000));
         ws.send(JSON.stringify({
           realtimeInput: {
-            mediaChunks: [
-              {
-                mimeType: "audio/pcm;rate=16000",
-                data: base64Audio
-              }
-            ]
+            mediaChunks: [{ mimeType: "audio/pcm;rate=16000", data: toBase64(pcm) }]
           }
         }));
       };
@@ -1015,50 +483,29 @@ CONVERSATION & TOOL RULES:
       silentGain.connect(audioCtx.destination);
     }
 
-    function cleanupCall() {
+    function stopCall() {
       isConnected = false;
       isAiSpeaking = false;
-      stopTimer();
-      resetBars();
-
-      activeAudioSources.forEach(src => {
-        try { src.stop(); } catch (_) {}
-      });
-      activeAudioSources = [];
-
-      if (scriptProcessor) {
-        try { scriptProcessor.disconnect(); } catch (_) {}
-        scriptProcessor = null;
-      }
-      if (silentGain) {
-        try { silentGain.disconnect(); } catch (_) {}
-        silentGain = null;
-      }
-      if (micSource) {
-        try { micSource.disconnect(); } catch (_) {}
-        micSource = null;
-      }
-      if (mediaStream) {
-        mediaStream.getTracks().forEach(t => t.stop());
-        mediaStream = null;
-      }
-      if (audioCtx) {
-        try { audioCtx.close(); } catch (_) {}
-        audioCtx = null;
-      }
-      if (ws) {
-        try { ws.close(1000, 'User ended call'); } catch (_) {}
-        ws = null;
-      }
+      flushAudio(false);
+      if (scriptProcessor) { try { scriptProcessor.disconnect(); } catch {} scriptProcessor = null; }
+      if (silentGain) { try { silentGain.disconnect(); } catch {} silentGain = null; }
+      if (micSource) { try { micSource.disconnect(); } catch {} micSource = null; }
+      if (mediaStream) { mediaStream.getTracks().forEach(t => t.stop()); mediaStream = null; }
+      if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
+      if (ws) { try { ws.close(1000); } catch {} ws = null; }
 
       startBtn.disabled = false;
-      endBtn.disabled = true;
-      statusDot.className = 'dot';
-      statusText.textContent = 'VoxScale Frontline Desk — Ready';
+      talkBtn.textContent = '🎧 Talk to Frontline AI';
+      talkBtn.className = 'btn-pill';
+      statusDot.className = 'status-dot';
+      setDeskStatus('Enter your Gemini API key above, then click "Start Voice Chat".');
     }
 
-    startBtn.addEventListener('click', startVoiceChat);
-    endBtn.addEventListener('click', cleanupCall);
+    startBtn.addEventListener('click', startCall);
+    talkBtn.addEventListener('click', () => {
+      if (isConnected) stopCall();
+      else startCall();
+    });
   </script>
 </body>
 </html>
